@@ -28,9 +28,6 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
-		<openapi-generator.version>7.28.0</openapi-generator.version>
-		<springdoc.version>3.3.0</springdoc.version>
-		<swagger-annotations.version>2.2.56</swagger-annotations.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -44,19 +41,6 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
-		</dependency>
-
-		<!-- Specs-First: Swagger UI that displays the hand-written contract -->
-		<dependency>
-			<groupId>org.springdoc</groupId>
-			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>${springdoc.version}</version>
-		</dependency>
-		<!-- Annotations used by the generated interfaces and models -->
-		<dependency>
-			<groupId>io.swagger.core.v3</groupId>
-			<artifactId>swagger-annotations-jakarta</artifactId>
-			<version>${swagger-annotations.version}</version>
 		</dependency>
 
 		<dependency>
@@ -97,47 +81,6 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
-			<!--
-				Specs-First: generate the API interfaces and models from the contract
-				(src/main/resources/static/openapi/tasks-api.yaml) before compiling.
-				Output goes to target/generated-sources/openapi and is never edited by hand.
-			-->
-			<plugin>
-				<groupId>org.openapitools</groupId>
-				<artifactId>openapi-generator-maven-plugin</artifactId>
-				<version>${openapi-generator.version}</version>
-				<executions>
-					<execution>
-						<id>generate-tasks-api</id>
-						<goals>
-							<goal>generate</goal>
-						</goals>
-						<configuration>
-							<inputSpec>${project.basedir}/src/main/resources/static/openapi/tasks-api.yaml</inputSpec>
-							<generatorName>spring</generatorName>
-							<apiPackage>com.ahmad.demo.api</apiPackage>
-							<modelPackage>com.ahmad.demo.api.model</modelPackage>
-							<generateSupportingFiles>false</generateSupportingFiles>
-							<generateApiTests>false</generateApiTests>
-							<generateModelTests>false</generateModelTests>
-							<generateApiDocumentation>false</generateApiDocumentation>
-							<generateModelDocumentation>false</generateModelDocumentation>
-							<configOptions>
-								<interfaceOnly>true</interfaceOnly>
-								<useSpringBoot3>true</useSpringBoot3>
-								<useTags>true</useTags>
-								<skipDefaultInterface>true</skipDefaultInterface>
-								<openApiNullable>false</openApiNullable>
-								<useBeanValidation>true</useBeanValidation>
-								<performBeanValidation>false</performBeanValidation>
-								<documentationProvider>none</documentationProvider>
-								<annotationLibrary>swagger2</annotationLibrary>
-								<dateLibrary>java8</dateLibrary>
-							</configOptions>
-						</configuration>
-					</execution>
-				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
