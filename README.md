@@ -84,6 +84,26 @@ The script keeps showing the app's logs. Press **Ctrl+C** to stop watching the l
 
 Open http://localhost:8080 in your browser.
 
+## API (Specs-First)
+
+This branch builds its API **Specs-First**. The contract
+[`src/main/resources/static/openapi/tasks-api.yaml`](src/main/resources/static/openapi/tasks-api.yaml)
+is written by hand. At build time `openapi-generator-maven-plugin` generates the `HelloApi` and `TasksApi`
+interfaces and their models, and the controllers implement those interfaces.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/hello` | greeting |
+| GET | `/api/tasks?status=` | list tasks |
+| GET | `/api/tasks/{id}` | one task |
+| POST | `/api/tasks` | create |
+| PUT | `/api/tasks/{id}` | update |
+| DELETE | `/api/tasks/{id}` | delete |
+
+Swagger UI: http://localhost:8080/swagger-ui.html
+
+Full illustrated documentation: open [`html-document/index.html`](html-document/index.html) in a browser.
+
 ## Useful commands
 
 | What | Command |
