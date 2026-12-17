@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Project · Specs-First</title>
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body class="theme-spec">
+<div id="progress"></div>
+
+<nav class="top">
+  <div class="brand">demo <span>/ Specs-First</span></div>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#project">Project</a></li>
+    <li><a href="#approach">Specs-First</a></li>
+    <li><a href="#contract">Contract → Code</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#flow">Request flow</a></li>
+    <li><a href="#run">Run it</a></li>
+    <li><a href="#verdict">Pros &amp; cons</a></li>
+  </ul>
+</nav>
+
+<header class="hero">
+  <div class="hero-bg"><span></span><span></span><span></span></div>
+  <div class="eyebrow">Branch · Specs-First</div>
+  <h1>Write the <span class="grad">contract</span> first.<br>Let the code follow.</h1>
+  <p class="lead">How the demo Spring Boot app builds its REST API from a hand-written OpenAPI file:
+    the YAML is the source of truth, and the Java interfaces are generated from it on every build.</p>
+  <div class="typed" data-lines='["$ vim src/main/resources/static/openapi/tasks-api.yaml","$ mvn compile   # openapi-generator runs first","public class TasksController implements TasksApi { … }","GET /api/tasks/42  →  200 OK"]'></div>
+  <div class="chips">
+    <span class="chip">Java 25</span><span class="chip">Spring Boot 4.2</span><span class="chip">OpenAPI 3.0</span>
+    <span class="chip">openapi-generator 7.28</span><span class="chip">springdoc 3.3</span><span class="chip">PostgreSQL 17</span>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ 1. OVERVIEW ============ -->
+<section id="overview">
+  <h2><span class="num">01</span> Overview</h2>
+  <p class="sub">The demo is a small Spring Boot service that runs in Docker next to a PostgreSQL database.
+    It has a greeting endpoint and a Tasks API. On this branch, every endpoint is defined in an OpenAPI
+    contract before any Java is written.</p>
+  <div class="grid three">
+    <div class="card spec reveal"><span class="icon">📜</span><h4>One contract</h4>
+      <p><code>tasks-api.yaml</code> describes every path, parameter, request body, response and error.</p></div>
+    <div class="card spec reveal"><span class="icon">⚙️</span><h4>Generated interfaces</h4>
+      <p>The Maven build turns the YAML into <code>HelloApi</code>, <code>TasksApi</code> and model classes.</p></div>
+    <div class="card spec reveal"><span class="icon">🧩</span><h4>Controllers implement them</h4>
+      <p>Controllers hold no mapping annotations. If the contract changes, the code won't compile until it matches.</p></div>
+  </div>
+</section>
+
+<!-- ============ 2. PROJECT ============ -->
+<section id="project">
+  <h2><span class="num">02</span> The project</h2>
+  <p class="sub">Package layout on the <code>Specs-First</code> branch. Purple entries don't live in
+    <code>src/</code>: the build generates them under <code>target/</code>.</p>
+
+  <div class="grid two">
+    <div class="tree reveal"><b>demo/</b>
+├── pom.xml                         <span class="hl">← openapi-generator plugin</span>
+├── Dockerfile · rebuild.sh · rebuild.ps1
+├── <b>src/main/resources/</b>
+│   ├── application.properties      <span class="hl">← Swagger UI points at the YAML</span>
+│   └── static/openapi/
+│       └── <span class="hl">tasks-api.yaml</span>              <span class="hl">← THE CONTRACT</span>
+├── <b>src/main/java/com/ahmad/demo/</b>
+│   ├── DemoApplication.java
+│   ├── HelloController.java        implements HelloApi
+│   └── task/
+│       ├── TasksController.java    implements TasksApi
+│       ├── TaskService.java        business logic
+│       ├── TaskRepository.java     Spring Data JPA
+│       ├── TaskEntity.java         database row
+│       ├── TaskStatus.java         domain enum
+│       ├── TaskMapper.java         entity ⇄ API model
+│       ├── TaskNotFoundException.java
+│       └── ApiExceptionHandler.java
+└── <b>target/generated-sources/openapi/</b>
+    └── com/ahmad/demo/api/
+        ├── <span class="gen">HelloApi.java</span>
+        ├── <span class="gen">TasksApi.java</span>
+        └── model/
+            <span class="gen">Task · TaskRequest</span>
+            <span class="gen">TaskStatus · ApiError</span></div>
+
+    <div class="reveal">
+      <h3 style="margin-top:0">Endpoints in the contract</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Path</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><span class="method m-get">GET</span></td><td><code>/hello</code></td><td>200 text/plain greeting</td></tr>
+          <tr><td><span class="method m-get">GET</span></td><td><code>/api/tasks?status=</code></td><td>200 list, optional filter</td></tr>
+          <tr><td><span class="method m-get">GET</span></td><td><code>/api/tasks/{id}</code></td><td>200 Task · 404 ApiError</td></tr>
+          <tr><td><span class="method m-post">POST</span></td><td><code>/api/tasks</code></td><td>201 + Location · 400</td></tr>
+          <tr><td><span class="method m-put">PUT</span></td><td><code>/api/tasks/{id}</code></td><td>200 · 400 · 404</td></tr>
+          <tr><td><span class="method m-del">DELETE</span></td><td><code>/api/tasks/{id}</code></td><td>204 · 404</td></tr>
+        </tbody>
+      </table>
+      <div class="callout"><span class="ico">💡</span>
+        <p>The <code>GET</code> endpoints were the starting point: the original <code>GET /hello</code> used
+        <code>@GetMapping</code>. It now implements the generated <code>HelloApi</code>, and the Tasks
+        <code>GET</code>s use the same contract.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3. APPROACH ============ -->
+<section id="approach">
+  <h2><span class="num">03</span> What Specs-First means here</h2>
+  <p class="sub">The API is designed in YAML, reviewed as YAML, and only then implemented. The build
+    makes the contract binding: code that doesn't match it won't compile.</p>
+
+  <figure class="diagram animate">
+    <svg viewBox="0 0 1000 270" role="img" aria-label="Specs-First workflow from YAML contract to running app">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#2dd4bf"/></marker>
+        <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9aa7b8"/></marker>
+      </defs>
+      <g class="n"><rect class="box-spec" x="20" y="70" width="160" height="100" rx="12"/>
+        <text x="100" y="105" text-anchor="middle" font-weight="700">① Contract</text>
+        <text x="100" y="130" text-anchor="middle" class="mono muted" font-size="12">tasks-api.yaml</text>
+        <text x="100" y="150" text-anchor="middle" class="muted" font-size="12">written by hand</text></g>
+      <path class="flow" d="M182 120 H218" marker-end="url(#ah)"/>
+      <g class="n"><rect class="box" x="220" y="70" width="160" height="100" rx="12"/>
+        <text x="300" y="105" text-anchor="middle" font-weight="700">② Generate</text>
+        <text x="300" y="130" text-anchor="middle" class="mono muted" font-size="12">openapi-generator</text>
+        <text x="300" y="150" text-anchor="middle" class="muted" font-size="12">mvn generate-sources</text></g>
+      <path class="flow" d="M382 120 H418" marker-end="url(#ah)"/>
+      <g class="n"><rect class="box-violet" x="420" y="70" width="160" height="100" rx="12"/>
+        <text x="500" y="105" text-anchor="middle" font-weight="700">③ Interfaces</text>
+        <text x="500" y="130" text-anchor="middle" class="mono muted" font-size="12">TasksApi · HelloApi</text>
+        <text x="500" y="150" text-anchor="middle" class="mono muted" font-size="12">Task · TaskRequest …</text></g>
+      <path class="flow" d="M582 120 H618" marker-end="url(#ah)"/>
+      <g class="n"><rect class="box-blue" x="620" y="70" width="160" height="100" rx="12"/>
+        <text x="700" y="105" text-anchor="middle" font-weight="700">④ Implement</text>
+        <text x="700" y="130" text-anchor="middle" class="mono muted" font-size="12">implements TasksApi</text>
+        <text x="700" y="150" text-anchor="middle" class="muted" font-size="12">business logic only</text></g>
+      <path class="flow" d="M782 120 H818" marker-end="url(#ah)"/>
+      <g class="n"><rect class="box-spec" x="820" y="70" width="160" height="100" rx="12"/>
+        <text x="900" y="105" text-anchor="middle" font-weight="700">⑤ Run</text>
+        <text x="900" y="130" text-anchor="middle" class="mono muted" font-size="12">:8080/api/tasks</text>
+        <text x="900" y="150" text-anchor="middle" class="mono muted" font-size="12">/swagger-ui.html</text></g>
+      <g class="n"><path class="wire" d="M100 172 V225 H900 V174" stroke-dasharray="5 5" marker-end="url(#ahm)"/>
+        <text x="500" y="248" text-anchor="middle" class="muted" font-size="13">the same YAML is served as a static file and shown in Swagger UI</text></g>
+      <g class="n"><text x="500" y="40" text-anchor="middle" class="muted" font-size="13">change the YAML → rebuild → the compiler shows every controller that no longer matches</text></g>
+    </svg>
+    <figcaption>Specs-First pipeline: the contract drives both the generated code and the published docs.</figcaption>
+  </figure>
+
+  <h3>Step through the build</h3>
+  <div class="stepper reveal">
+    <div class="pipeline">
+      <div class="step" data-detail="Design the API in <code>src/main/resources/static/openapi/tasks-api.yaml</code>: paths, <code>operationId</code>s, schemas such as <code>Task</code> and <code>TaskRequest</code>, validation rules (<code>required</code>, <code>maxLength</code>) and error responses. Tags (<code>Hello</code>, <code>Tasks</code>) decide which interface each operation goes into.">
+        <h4>Write contract</h4><p>YAML, by hand</p></div>
+      <div class="step" data-detail="<code>mvn compile</code> (or <code>package</code>, or the Docker build) runs the <code>openapi-generator-maven-plugin</code> in the <code>generate-sources</code> phase, before <code>javac</code>. It uses the <code>spring</code> generator with <code>interfaceOnly=true</code>.">
+        <h4>Run Maven</h4><p>generate-sources</p></div>
+      <div class="step" data-detail="Output goes to <code>target/generated-sources/openapi</code>: <code>HelloApi</code> and <code>TasksApi</code> (with <code>@RequestMapping</code>, <code>@Valid</code> and path/query annotations) and the models <code>Task</code>, <code>TaskRequest</code>, <code>TaskStatus</code> and <code>ApiError</code>, with Bean Validation annotations. Nobody edits these files, and they aren't committed.">
+        <h4>Code generated</h4><p>interfaces + models</p></div>
+      <div class="step" data-detail="<code>TasksController implements TasksApi</code> and <code>HelloController implements HelloApi</code>. They only override methods and return <code>ResponseEntity</code>s. Paths, HTTP methods and parameter binding are inherited from the interface.">
+        <h4>Implement</h4><p>override methods</p></div>
+      <div class="step" data-detail="<code>javac</code> checks that every operation is implemented with the right signature. <code>TasksControllerTest</code> and <code>HelloControllerTest</code> use <code>@WebMvcTest</code> to check status codes, the <code>Location</code> header, validation (400) and the 404 <code>ApiError</code> body.">
+        <h4>Compile &amp; test</h4><p>the contract is enforced</p></div>
+      <div class="step" data-detail="<code>./rebuild.sh</code> builds the Docker image and starts it. Swagger UI at <code>/swagger-ui.html</code> loads <code>/openapi/tasks-api.yaml</code>, the file the code was generated from (<code>springdoc.swagger-ui.url</code>).">
+        <h4>Run &amp; document</h4><p>Swagger UI</p></div>
+    </div>
+    <div class="step-detail"></div>
+    <div class="stepper-controls">
+      <button class="btn" data-prev>← Prev</button><button class="btn" data-play>Pause</button><button class="btn" data-next>Next →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. CONTRACT → CODE ============ -->
+<section id="contract">
+  <h2><span class="num">04</span> From contract to code</h2>
+  <p class="sub">The same operation, <code>GET /api/tasks/{id}</code>, at each stage. Click the tabs.</p>
+
+  <div class="tabset reveal">
+    <div class="tabs">
+      <button class="active" data-tab="yaml">1 · tasks-api.yaml</button>
+      <button data-tab="pom">2 · pom.xml</button>
+      <button data-tab="gen">3 · TasksApi (generated)</button>
+      <button data-tab="impl">4 · TasksController</button>
+      <button data-tab="hello">GET /hello</button>
+    </div>
+
+    <div class="tabpanel active" data-panel="yaml"><div class="codebox">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>src/main/resources/static/openapi/tasks-api.yaml<span class="tag">hand-written</span></div>
+<pre><span class="tok-t">/api/tasks/{id}:</span>
+  <span class="tok-t">parameters:</span>
+    - <span class="tok-t">name:</span> id
+      <span class="tok-t">in:</span> path
+      <span class="tok-t">required:</span> <span class="tok-n">true</span>
+      <span class="tok-t">schema:</span> { <span class="tok-t">type:</span> integer, <span class="tok-t">format:</span> int64 }
+  <span class="tok-t">get:</span>
+    <span class="tok-t">tags:</span> [Tasks]               <span class="tok-c"># → goes into TasksApi</span>
+    <span class="tok-t">operationId:</span> <span class="tok-g">getTask</span>      <span class="tok-c"># → method name</span>
+    <span class="tok-t">summary:</span> Get one task
+    <span class="tok-t">responses:</span>
+      <span class="tok-s">'200'</span>:
+        <span class="tok-t">description:</span> The task
+        <span class="tok-t">content:</span>
+          <span class="tok-t">application/json:</span>
+            <span class="tok-t">schema:</span> { <span class="tok-t">$ref:</span> <span class="tok-s">'#/components/schemas/Task'</span> }
+      <span class="tok-s">'404'</span>:
+        <span class="tok-t">$ref:</span> <span class="tok-s">'#/components/responses/NotFound'</span>   <span class="tok-c"># ApiError body</span>
+
+<span class="tok-t">Task:</span>
+  <span class="tok-t">type:</span> object
+  <span class="tok-t">required:</span> [id, title, status, createdAt]
+  <span class="tok-t">properties:</span>
+    <span class="tok-t">id:</span>          { <span class="tok-t">type:</span> integer, <span class="tok-t">format:</span> int64 }
+    <span class="tok-t">title:</span>       { <span class="tok-t">type:</span> string }
+    <span class="tok-t">description:</span> { <span class="tok-t">type:</span> string }
+    <span class="tok-t">status:</span>      { <span class="tok-t">$ref:</span> <span class="tok-s">'#/components/schemas/TaskStatus'</span> }
+    <span class="tok-t">dueDate:</span>     { <span class="tok-t">type:</span> string, <span class="tok-t">format:</span> date }
+    <span class="tok-t">createdAt:</span>   { <span class="tok-t">type:</span> string, <span class="tok-t">format:</span> date-time }</pre></div></div>
+
+    <div class="tabpanel" data-panel="pom"><div class="codebox">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>pom.xml<span class="tag">build config</span></div>
+<pre><span class="tok-k">&lt;plugin&gt;</span>
+  <span class="tok-k">&lt;groupId&gt;</span>org.openapitools<span class="tok-k">&lt;/groupId&gt;</span>
+  <span class="tok-k">&lt;artifactId&gt;</span>openapi-generator-maven-plugin<span class="tok-k">&lt;/artifactId&gt;</span>
+  <span class="tok-k">&lt;version&gt;</span>${openapi-generator.version}<span class="tok-k">&lt;/version&gt;</span>  <span class="tok-c">&lt;!-- 7.28.0 --&gt;</span>
+  <span class="tok-k">&lt;executions&gt;&lt;execution&gt;</span>
+    <span class="tok-k">&lt;goals&gt;&lt;goal&gt;</span>generate<span class="tok-k">&lt;/goal&gt;&lt;/goals&gt;</span>
+    <span class="tok-k">&lt;configuration&gt;</span>
+      <span class="tok-k">&lt;inputSpec&gt;</span><span class="tok-g">${project.basedir}/src/main/resources/static/openapi/tasks-api.yaml</span><span class="tok-k">&lt;/inputSpec&gt;</span>
+      <span class="tok-k">&lt;generatorName&gt;</span>spring<span class="tok-k">&lt;/generatorName&gt;</span>
+      <span class="tok-k">&lt;apiPackage&gt;</span>com.ahmad.demo.api<span class="tok-k">&lt;/apiPackage&gt;</span>
+      <span class="tok-k">&lt;modelPackage&gt;</span>com.ahmad.demo.api.model<span class="tok-k">&lt;/modelPackage&gt;</span>
+      <span class="tok-k">&lt;configOptions&gt;</span>
+        <span class="tok-k">&lt;interfaceOnly&gt;</span>true<span class="tok-k">&lt;/interfaceOnly&gt;</span>          <span class="tok-c">&lt;!-- we write the controllers --&gt;</span>
+        <span class="tok-k">&lt;useSpringBoot3&gt;</span>true<span class="tok-k">&lt;/useSpringBoot3&gt;</span>        <span class="tok-c">&lt;!-- jakarta.* imports --&gt;</span>
+        <span class="tok-k">&lt;useTags&gt;</span>true<span class="tok-k">&lt;/useTags&gt;</span>                      <span class="tok-c">&lt;!-- one interface per tag --&gt;</span>
+        <span class="tok-k">&lt;skipDefaultInterface&gt;</span>true<span class="tok-k">&lt;/skipDefaultInterface&gt;</span><span class="tok-c">&lt;!-- forces an implementation --&gt;</span>
+        <span class="tok-k">&lt;useBeanValidation&gt;</span>true<span class="tok-k">&lt;/useBeanValidation&gt;</span>  <span class="tok-c">&lt;!-- @NotNull, @Size … --&gt;</span>
+        <span class="tok-k">&lt;openApiNullable&gt;</span>false<span class="tok-k">&lt;/openApiNullable&gt;</span>
+        <span class="tok-k">&lt;annotationLibrary&gt;</span>swagger2<span class="tok-k">&lt;/annotationLibrary&gt;</span>
+      <span class="tok-k">&lt;/configOptions&gt;</span>
+    <span class="tok-k">&lt;/configuration&gt;</span>
+  <span class="tok-k">&lt;/execution&gt;&lt;/executions&gt;</span>
+<span class="tok-k">&lt;/plugin&gt;</span></pre></div></div>
+
+    <div class="tabpanel" data-panel="gen"><div class="codebox">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>target/generated-sources/openapi/…/api/TasksApi.java<span class="tag">generated · do not edit</span></div>
+<pre><span class="tok-k">public interface</span> <span class="tok-t">TasksApi</span> {
+
+    <span class="tok-t">String</span> PATH_GET_TASK = <span class="tok-s">"/api/tasks/{id}"</span>;
+
+    <span class="tok-a">@Operation</span>(operationId = <span class="tok-s">"getTask"</span>, summary = <span class="tok-s">"Get one task"</span>, tags = { <span class="tok-s">"Tasks"</span> },
+        responses = {
+            <span class="tok-a">@ApiResponse</span>(responseCode = <span class="tok-s">"200"</span>, description = <span class="tok-s">"The task"</span>, …),
+            <span class="tok-a">@ApiResponse</span>(responseCode = <span class="tok-s">"404"</span>, description = <span class="tok-s">"No task with this id"</span>, …)
+        })
+    <span class="tok-a">@RequestMapping</span>(
+        method = RequestMethod.GET,
+        value = TasksApi.PATH_GET_TASK,
+        produces = { <span class="tok-s">"application/json"</span> }
+    )
+    <span class="tok-a">@Valid</span> <span class="tok-t">ResponseEntity</span>&lt;<span class="tok-t">Task</span>&gt; <span class="tok-g">getTask</span>(
+        <span class="tok-a">@Parameter</span>(name = <span class="tok-s">"id"</span>, required = <span class="tok-n">true</span>, in = ParameterIn.PATH)
+        <span class="tok-a">@PathVariable</span>(<span class="tok-s">"id"</span>) <span class="tok-t">Long</span> id
+    );
+
+    <span class="tok-c">// listTasks, createTask, updateTask, deleteTask … generated the same way</span>
+}</pre></div></div>
+
+    <div class="tabpanel" data-panel="impl"><div class="codebox">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>src/main/java/com/ahmad/demo/task/TasksController.java<span class="tag">hand-written</span></div>
+<pre><span class="tok-c">/**
+ * Implements the interface generated from tasks-api.yaml.
+ * Paths, HTTP methods, parameters and validation all come from TasksApi,
+ * so this class cannot drift away from the contract.
+ */</span>
+<span class="tok-a">@RestController</span>
+<span class="tok-a">@RequiredArgsConstructor</span>
+<span class="tok-k">public class</span> <span class="tok-t">TasksController</span> <span class="tok-k">implements</span> <span class="tok-g">TasksApi</span> {
+
+    <span class="tok-k">private final</span> <span class="tok-t">TaskService</span> service;
+
+    <span class="tok-a">@Override</span>                                   <span class="tok-c">// no @GetMapping here!</span>
+    <span class="tok-k">public</span> <span class="tok-t">ResponseEntity</span>&lt;<span class="tok-t">Task</span>&gt; <span class="tok-g">getTask</span>(<span class="tok-t">Long</span> id) {
+        <span class="tok-k">return</span> ResponseEntity.ok(TaskMapper.toApi(service.get(id)));
+    }
+
+    <span class="tok-a">@Override</span>
+    <span class="tok-k">public</span> <span class="tok-t">ResponseEntity</span>&lt;<span class="tok-t">List</span>&lt;<span class="tok-t">Task</span>&gt;&gt; <span class="tok-g">listTasks</span>(<span class="tok-t">TaskStatus</span> status) {
+        <span class="tok-t">List</span>&lt;<span class="tok-t">Task</span>&gt; tasks = service.list(TaskMapper.toDomain(status)).stream()
+                .map(TaskMapper::toApi)
+                .toList();
+        <span class="tok-k">return</span> ResponseEntity.ok(tasks);
+    }
+    <span class="tok-c">// createTask, updateTask, deleteTask …</span>
+}</pre></div></div>
+
+    <div class="tabpanel" data-panel="hello"><div class="codebox">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>GET /hello: before and after<span class="tag">our first GET</span></div>
+<pre><span class="tok-c">// BEFORE (main): the mapping lived in the code</span>
+<span class="tok-a">@RestController</span>
+<span class="tok-k">public class</span> <span class="tok-t">HelloController</span> {
+    <span class="tok-a">@GetMapping</span>(<span class="tok-s">"/hello"</span>)
+    <span class="tok-k">public</span> <span class="tok-t">String</span> hello() { <span class="tok-k">return</span> <span class="tok-s">"Hello, Spring Boot!"</span>; }
+}
+
+<span class="tok-c"># CONTRACT (tasks-api.yaml)</span>
+<span class="tok-t">/hello:</span>
+  <span class="tok-t">get:</span>
+    <span class="tok-t">tags:</span> [Hello]
+    <span class="tok-t">operationId:</span> <span class="tok-g">hello</span>
+    <span class="tok-t">responses:</span>
+      <span class="tok-s">'200'</span>:
+        <span class="tok-t">content:</span>
+          <span class="tok-t">text/plain:</span>
+            <span class="tok-t">schema:</span> { <span class="tok-t">type:</span> string }
+
+<span class="tok-c">// AFTER (Specs-First): the mapping comes from the generated HelloApi</span>
+<span class="tok-a">@RestController</span>
+<span class="tok-k">public class</span> <span class="tok-t">HelloController</span> <span class="tok-k">implements</span> <span class="tok-g">HelloApi</span> {
+    <span class="tok-a">@Override</span>
+    <span class="tok-k">public</span> <span class="tok-t">ResponseEntity</span>&lt;<span class="tok-t">String</span>&gt; <span class="tok-g">hello</span>() {
+        <span class="tok-k">return</span> ResponseEntity.ok(<span class="tok-s">"Hello, Spring Boot!"</span>);
+    }
+}</pre></div></div>
+  </div>
+
+  <div class="grid two" style="margin-top:1.5rem">
+    <div class="card spec reveal"><h4>Two enums, on purpose</h4>
+      <p><code>api.model.TaskStatus</code> is generated, while <code>task.TaskStatus</code> belongs to the domain and the database.
+        <code>TaskMapper</code> converts between them, so a rename in the contract can't silently change stored data.</p></div>
+    <div class="card spec reveal"><h4>Errors are part of the contract</h4>
+      <p><code>ApiExceptionHandler</code> returns the generated <code>ApiError</code> model for 404
+        (<code>TaskNotFoundException</code>) and 400 (validation or malformed JSON), exactly as the YAML promises.</p></div>
+  </div>
+</section>
+
+<!-- ============ 5. ARCHITECTURE ============ -->
+<section id="architecture">
+  <h2><span class="num">05</span> Architecture</h2>
+  <p class="sub">A layered design. Only the controller layer knows about the generated classes, and the
+    service and repository work with the domain entity.</p>
+
+  <figure class="diagram animate">
+    <svg viewBox="0 0 1000 420" role="img" aria-label="Layered architecture of the Specs-First demo">
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#2dd4bf"/></marker>
+        <marker id="ahm2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9aa7b8"/></marker>
+      </defs>
+      <!-- top row -->
+      <g class="n"><rect class="box-spec" x="20" y="30" width="150" height="70" rx="10"/>
+        <text x="95" y="60" text-anchor="middle" font-weight="700">tasks-api.yaml</text>
+        <text x="95" y="80" text-anchor="middle" class="muted" font-size="12">contract</text></g>
+      <path class="flow" d="M172 65 H228" marker-end="url(#ah2)"/>
+      <text x="200" y="52" text-anchor="middle" class="muted" font-size="10">generates</text>
+      <g class="n"><rect class="box-violet" x="230" y="30" width="190" height="70" rx="10" stroke-dasharray="6 4"/>
+        <text x="325" y="60" text-anchor="middle" font-weight="700">TasksApi · HelloApi</text>
+        <text x="325" y="80" text-anchor="middle" class="muted" font-size="12">+ models (generated)</text></g>
+      <!-- implements -->
+      <path class="wire" d="M325 170 V102" stroke-dasharray="5 4" marker-end="url(#ahm2)"/>
+      <text x="335" y="140" class="muted" font-size="11">implements</text>
+
+      <!-- main row -->
+      <g class="n"><rect class="box" x="20" y="170" width="150" height="80" rx="10"/>
+        <text x="95" y="205" text-anchor="middle" font-weight="700">Client</text>
+        <text x="95" y="225" text-anchor="middle" class="muted" font-size="12">browser · curl</text></g>
+      <path class="flow" d="M172 210 H228" marker-end="url(#ah2)"/>
+      <text x="200" y="200" text-anchor="middle" class="muted mono" font-size="10">HTTP</text>
+      <g class="n"><rect class="box-blue" x="230" y="170" width="190" height="80" rx="10"/>
+        <text x="325" y="203" text-anchor="middle" font-weight="700">TasksController</text>
+        <text x="325" y="224" text-anchor="middle" class="muted" font-size="12">web layer</text></g>
+      <path class="flow" d="M422 210 H478" marker-end="url(#ah2)"/>
+      <g class="n"><rect class="box" x="480" y="170" width="160" height="80" rx="10"/>
+        <text x="560" y="203" text-anchor="middle" font-weight="700">TaskService</text>
+        <text x="560" y="224" text-anchor="middle" class="muted" font-size="12">@Transactional</text></g>
+      <path class="flow" d="M642 210 H688" marker-end="url(#ah2)"/>
+      <g class="n"><rect class="box" x="690" y="170" width="160" height="80" rx="10"/>
+        <text x="770" y="203" text-anchor="middle" font-weight="700">TaskRepository</text>
+        <text x="770" y="224" text-anchor="middle" class="muted" font-size="12">JpaRepository</text></g>
+      <path class="flow" d="M852 210 H888" marker-end="url(#ah2)"/>
+      <g class="n">
+        <path class="box-blue" d="M890 182 a45 12 0 0 1 90 0 v56 a45 12 0 0 1 -90 0 z"/>
+        <ellipse cx="935" cy="182" rx="45" ry="12" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+        <text x="935" y="215" text-anchor="middle" font-weight="700" font-size="13">Postgres</text>
+        <text x="935" y="233" text-anchor="middle" class="muted mono" font-size="10">tasks</text></g>
+
+      <!-- bottom row -->
+      <path class="wire" d="M325 252 V318" marker-end="url(#ahm2)"/>
+      <g class="n"><rect class="box-rose" x="230" y="320" width="190" height="70" rx="10"/>
+        <text x="325" y="350" text-anchor="middle" font-weight="700">ApiExceptionHandler</text>
+        <text x="325" y="370" text-anchor="middle" class="muted" font-size="12">404 / 400 → ApiError</text></g>
+      <path class="wire" d="M422 230 Q470 290 480 330" marker-end="url(#ahm2)"/>
+      <g class="n"><rect class="box-violet" x="480" y="320" width="160" height="70" rx="10"/>
+        <text x="560" y="350" text-anchor="middle" font-weight="700">TaskMapper</text>
+        <text x="560" y="370" text-anchor="middle" class="muted" font-size="12">entity ⇄ api.model</text></g>
+      <path class="wire" d="M770 252 V318" marker-end="url(#ahm2)"/>
+      <g class="n"><rect class="box" x="690" y="320" width="160" height="70" rx="10"/>
+        <text x="770" y="350" text-anchor="middle" font-weight="700">TaskEntity</text>
+        <text x="770" y="370" text-anchor="middle" class="muted" font-size="12">@Entity "tasks"</text></g>
+
+      <text x="575" y="60" class="muted" font-size="12">Generated code ends at the controller.</text>
+      <text x="575" y="80" class="muted" font-size="12">Service and repository never import com.ahmad.demo.api.</text>
+    </svg>
+    <figcaption>Animated dashes show the request direction. The dashed purple box is regenerated on every build.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ 6. REQUEST FLOW ============ -->
+<section id="flow">
+  <h2><span class="num">06</span> Request flow: <code>GET /api/tasks/{id}</code></h2>
+  <p class="sub">What happens when a client asks for one task. Spring matches the URL through the mapping
+    the controller inherits from the generated interface.</p>
+
+  <figure class="diagram animate">
+    <svg viewBox="0 0 1000 480" role="img" aria-label="Sequence diagram for GET a task by id">
+      <defs>
+        <marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#2dd4bf"/></marker>
+        <marker id="ahm3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9aa7b8"/></marker>
+        <marker id="ahr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#fb7185"/></marker>
+      </defs>
+      <!-- participants -->
+      <g class="n"><rect class="box" x="30" y="15" width="120" height="44" rx="8"/><text x="90" y="42" text-anchor="middle" font-weight="700">Client</text></g>
+      <g class="n"><rect class="box-blue" x="210" y="15" width="160" height="44" rx="8"/><text x="290" y="34" text-anchor="middle" font-weight="700" font-size="14">TasksController</text><text x="290" y="51" text-anchor="middle" class="muted mono" font-size="10">via TasksApi</text></g>
+      <g class="n"><rect class="box" x="420" y="15" width="140" height="44" rx="8"/><text x="490" y="42" text-anchor="middle" font-weight="700">TaskService</text></g>
+      <g class="n"><rect class="box" x="615" y="15" width="150" height="44" rx="8"/><text x="690" y="42" text-anchor="middle" font-weight="700">TaskRepository</text></g>
+      <g class="n"><rect class="box-blue" x="830" y="15" width="120" height="44" rx="8"/><text x="890" y="42" text-anchor="middle" font-weight="700">PostgreSQL</text></g>
+      <line class="lifeline" x1="90" y1="59" x2="90" y2="465"/>
+      <line class="lifeline" x1="290" y1="59" x2="290" y2="465"/>
+      <line class="lifeline" x1="490" y1="59" x2="490" y2="465"/>
+      <line class="lifeline" x1="690" y1="59" x2="690" y2="465"/>
+      <line class="lifeline" x1="890" y1="59" x2="890" y2="465"/>
+
+      <g class="n"><path class="flow" d="M92 100 H286" marker-end="url(#ah3)"/><text x="190" y="92" text-anchor="middle" class="mono" font-size="12">GET /api/tasks/42</text></g>
+      <g class="n"><path class="flow" d="M292 140 H486" marker-end="url(#ah3)"/><text x="390" y="132" text-anchor="middle" class="mono" font-size="12">get(42)</text></g>
+      <g class="n"><path class="flow" d="M492 180 H686" marker-end="url(#ah3)"/><text x="590" y="172" text-anchor="middle" class="mono" font-size="12">findById(42)</text></g>
+      <g class="n"><path class="flow" d="M692 220 H886" marker-end="url(#ah3)"/><text x="790" y="212" text-anchor="middle" class="mono" font-size="12">SELECT … WHERE id=42</text></g>
+      <g class="n"><path class="wire" d="M888 255 H694" stroke-dasharray="5 4" marker-end="url(#ahm3)"/><text x="790" y="247" text-anchor="middle" class="mono muted" font-size="12">row</text></g>
+      <g class="n"><path class="wire" d="M688 290 H494" stroke-dasharray="5 4" marker-end="url(#ahm3)"/><text x="590" y="282" text-anchor="middle" class="mono muted" font-size="12">Optional&lt;TaskEntity&gt;</text></g>
+      <g class="n"><path class="wire" d="M488 325 H294" stroke-dasharray="5 4" marker-end="url(#ahm3)"/><text x="390" y="317" text-anchor="middle" class="mono muted" font-size="12">TaskEntity</text></g>
+      <g class="n"><path class="wire" d="M292 345 h40 v22 h-38" marker-end="url(#ahm3)"/><text x="340" y="362" class="mono muted" font-size="11">TaskMapper.toApi() → api.model.Task</text></g>
+      <g class="n"><path class="flow" d="M288 395 H94" marker-end="url(#ah3)"/><text x="190" y="387" text-anchor="middle" class="mono" font-size="12">200 OK · Task JSON</text></g>
+      <g class="n">
+        <rect x="100" y="415" width="840" height="40" rx="8" fill="rgba(251,113,133,.08)" stroke="#fb7185" stroke-dasharray="5 4"/>
+        <text x="115" y="440" font-size="12" fill="#fb7185" font-weight="700">alt: not found</text>
+        <text x="220" y="440" font-size="12" class="mono muted">orElseThrow → TaskNotFoundException → ApiExceptionHandler → 404 ApiError</text></g>
+    </svg>
+    <figcaption>Solid animated arrows are calls and dashed arrows are return values. The red box is the 404 path defined in the contract.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ 7. RUN ============ -->
+<section id="run">
+  <h2><span class="num">07</span> Run it</h2>
+  <p class="sub">The same Docker workflow as the README. The generator runs inside the Docker build, so you
+    don't need Java locally.</p>
+  <div class="grid two">
+    <div class="codebox reveal">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>terminal<span class="tag">build &amp; run</span></div>
+<pre><span class="tok-c"># one-time: network + database</span>
+docker network create demo-net
+docker run -d --name demo-db --network demo-net \
+  -e POSTGRES_DB=demo -e POSTGRES_USER=demo \
+  -e POSTGRES_PASSWORD=demo -p 5432:5432 postgres:17
+
+<span class="tok-c"># every change</span>
+git switch Specs-First
+./rebuild.sh            <span class="tok-c"># or .\rebuild.ps1 on Windows</span>
+
+<span class="tok-c"># tests (needs Java 25 locally)</span>
+./mvnw test</pre></div>
+    <div class="codebox reveal">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span>terminal<span class="tag">try the API</span></div>
+<pre>curl localhost:8080/hello
+<span class="tok-c"># Hello, Spring Boot!</span>
+
+curl -X POST localhost:8080/api/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Write the docs"}'
+<span class="tok-c"># 201  Location: /api/tasks/1</span>
+
+curl localhost:8080/api/tasks/1
+curl 'localhost:8080/api/tasks?status=TODO'
+
+<span class="tok-c"># the contract, live:</span>
+open http://localhost:8080/swagger-ui.html</pre></div>
+  </div>
+</section>
+
+<!-- ============ 8. VERDICT ============ -->
+<section id="verdict">
+  <h2><span class="num">08</span> Pros &amp; cons of Specs-First</h2>
+  <p class="sub">What this approach gave the demo, and what it cost.</p>
+  <div class="pros-cons">
+    <div class="card spec reveal"><h4>✅ Strengths</h4><ul>
+      <li>The contract can be reviewed and agreed with front-end or partner teams before any Java exists.</li>
+      <li>Code and docs can't drift: the docs are the source of the code.</li>
+      <li>The compiler finds every place a contract change breaks.</li>
+      <li>Validation rules (<code>required</code>, <code>maxLength</code>) live in one place.</li>
+      <li>Clients (TypeScript, Kotlin …) can be generated from the same file.</li>
+    </ul></div>
+    <div class="card reveal" style="border-top:3px solid var(--rose)"><h4>⚠️ Trade-offs</h4><ul>
+      <li>Extra build step and plugin configuration to learn.</li>
+      <li>Generated code lives in <code>target/</code>, so the IDE needs one build before it resolves <code>TasksApi</code>.</li>
+      <li>You need a mapper between generated models and domain classes.</li>
+      <li>YAML is verbose, and some generator options are fiddly (<code>useSpringBoot3</code>, nullable handling).</li>
+    </ul></div>
+  </div>
+</section>
+
+</main>
+
+<footer>Demo project · branch <code>Specs-First</code> · documentation for the Specs-First implementation</footer>
+<script src="script.js"></script>
+</body>
+</html>
