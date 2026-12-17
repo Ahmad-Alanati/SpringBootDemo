@@ -84,6 +84,25 @@ The script keeps showing the app's logs. Press **Ctrl+C** to stop watching the l
 
 Open http://localhost:8080 in your browser.
 
+## API (Code-First)
+
+This branch builds its API **Code-First**. The controllers (`HelloController`, `TasksController`) and the
+DTO records (`TaskRequest`, `TaskResponse`, `ApiError`) define the API in Java. springdoc reads them
+when the app starts and generates the OpenAPI spec.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/hello` | greeting |
+| GET | `/api/tasks?status=` | list tasks |
+| GET | `/api/tasks/{id}` | one task |
+| POST | `/api/tasks` | create |
+| PUT | `/api/tasks/{id}` | update |
+| DELETE | `/api/tasks/{id}` | delete |
+
+Generated spec: http://localhost:8080/v3/api-docs · Swagger UI: http://localhost:8080/swagger-ui.html
+
+Full illustrated documentation: open [`html-document/index.html`](html-document/index.html) in a browser.
+
 ## Useful commands
 
 | What | Command |
