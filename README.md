@@ -84,6 +84,16 @@ The script keeps showing the app's logs. Press **Ctrl+C** to stop watching the l
 
 Open http://localhost:8080 in your browser.
 
+## Documentation
+
+This project's API is built two ways, on two branches:
+
+- **`Specs-First`**: a hand-written OpenAPI contract generates the Java interfaces.
+- **`Code-First`**: annotated controllers generate the OpenAPI spec through springdoc.
+
+Open [`document/index.html`](document/index.html) in a browser for an illustrated guide that explains the
+project and compares both approaches. Each branch also has its own guide in `html-document/index.html`.
+
 ## Useful commands
 
 | What | Command |
