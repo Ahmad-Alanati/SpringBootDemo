@@ -84,6 +84,17 @@ The script keeps showing the app's logs. Press **Ctrl+C** to stop watching the l
 
 Open http://localhost:8080 in your browser.
 
+## Stop the app
+
+Run the stop script for your system. It stops the app but leaves the database running.
+
+| | Stop the app | Stop the app **and** the database |
+|---|---|---|
+| **Linux (or macOS)** | `./stop.sh` | `./stop.sh --all` |
+| **Windows (PowerShell)** | `.\stop.ps1` | `.\stop.ps1 -All` |
+
+Stopping doesn't delete anything: your data stays in the database, and a stopped container stays stopped after a reboot. To start again, run the rebuild script, or `docker start demo-db` and `docker start demo` if you didn't change the code.
+
 ## Documentation
 
 This project's API is built two ways, on two branches:
@@ -100,7 +111,7 @@ project and compares both approaches. Each branch also has its own guide in `htm
 |---|---|
 | See running containers | `docker ps` |
 | Show the app logs again | `docker logs -f demo` |
-| Stop the app | `docker stop demo` |
+| Stop the app | `docker stop demo` (or the stop script) |
 | Start the app again | `docker start demo` |
 | Stop the database | `docker stop demo-db` |
 | Start the database again | `docker start demo-db` |
